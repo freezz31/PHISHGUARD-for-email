@@ -1,0 +1,10 @@
+{
+  "name": "phishguard-for-gmail",
+  "version": "2.2.0",
+  "description": "Chrome extension that detects phishing emails inside Gmail.",
+  "private": true,
+  "scripts": {
+    "test": "node tests/run-tests.js"
+  },
+  "license": "MIT"
+}

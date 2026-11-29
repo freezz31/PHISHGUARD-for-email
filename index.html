@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhishGuard Email Checker</title>
+<meta name="description" content="Paste an email and see whether it is phishing. Same engine as the PhishGuard for Gmail Chrome extension. Runs entirely in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday security tool, calm and exact
+   IDEA a mail-room inspection desk: the email goes in, comes back as an inspected envelope with a postmark verdict
+   PICTURE the live result: an envelope card stamped Phishing / Suspicious / Safe, score meter, auth chips, reasons
+   COLOUR stone ground, black ink, brick accent, white panels; verdict colours red / amber / green kept only for verdicts
+   TYPE Schibsted Grotesk 800 for titles + Schibsted Grotesk 400/500 for text
+   LAYOUT laptop: input desk left, stamped envelope right, same height; phone: title, envelope, inputs */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#ffffff,#221f1c);--ink:light-dark(#111111,#f1eee9);--mute:light-dark(#5d5853,#b3aca4);--line:light-dark(#d3cec7,#3a3531);--brick:light-dark(#c8371e,#ef6a4f);--soft:light-dark(#f4f2ee,#2a2622);
+--red:light-dark(#b3261e,#ff8a80);--redbg:light-dark(#fbe9e7,#3a1d1a);--amb:light-dark(#9a5b00,#ffc261);--ambbg:light-dark(#fdf3dc,#35290f);--grn:light-dark(#1b7a3c,#7fd69c);--grnbg:light-dark(#e5f4ea,#16301f)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+a{color:inherit}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+nav{position:sticky;top:0;z-index:5;background:var(--ink);color:var(--bg)}
+nav .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:6px 22px;padding:10px max(5vw,16px)}
+nav .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;text-decoration:none;margin-right:auto}
+nav .brand svg{width:26px;height:26px}
+nav a.l{text-decoration:none;font-size:15px;opacity:.85;padding:8px 0}
+nav a.l:hover{opacity:1;text-decoration:underline}
+h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;font-weight:800;text-wrap:balance}
+h2{font-size:clamp(26px,3vw,34px);line-height:1.1;letter-spacing:-.02em;margin:0 0 14px;font-weight:800}
+h3{font-size:18px;margin:0 0 6px}
+.lede{color:var(--mute);max-width:62ch;margin:0 0 22px}
+.desk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:stretch}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;border-bottom:2px solid var(--line)}
+.tab{font:inherit;font-weight:700;font-size:15px;background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;padding:10px 12px;min-height:44px;color:var(--mute);cursor:pointer}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--brick)}
+.tab:focus-visible,.btn:focus-visible,.chip:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--brick);outline-offset:2px}
+label{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
+input,textarea{width:100%;font:16px/1.4 inherit;font-family:inherit;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:9px;padding:10px 12px}
+textarea{resize:vertical;min-height:110px}
+textarea.mono,input.mono{font-family:ui-monospace,Consolas,monospace;font-size:14px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.hint{font-size:13px;color:var(--mute);margin:4px 0 0}
+.samples{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 6px}
+.chip{font:inherit;font-size:14px;font-weight:600;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer}
+.chip:hover{border-color:var(--ink)}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{font:inherit;font-weight:700;font-size:16px;border-radius:10px;padding:11px 20px;min-height:46px;cursor:pointer;border:2px solid var(--ink);background:var(--ink);color:var(--bg);text-decoration:none;display:inline-flex;align-items:center;gap:8px}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn:hover{filter:brightness(1.15)}
+.hide{display:none}
+/* envelope result */
+.env{position:relative;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.env-top{height:14px;background:repeating-linear-gradient(-45deg,var(--brick) 0 14px,var(--panel) 14px 28px,#1d4fa0 28px 42px,var(--panel) 42px 56px)}
+.env-body{padding:20px;display:flex;flex-direction:column;gap:14px;flex:1}
+.meta{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;font-size:14px}
+.meta dt{color:var(--mute)}
+.meta dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.stampline{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.stamp{--c:var(--grn);border:4px double var(--c);color:var(--c);border-radius:12px;padding:8px 16px 6px;transform:rotate(-4deg);font-weight:800;font-size:clamp(26px,3.4vw,38px);line-height:1;text-transform:uppercase;letter-spacing:.02em;background:color-mix(in srgb,var(--c) 7%,transparent)}
+.stamp small{display:block;font-size:12px;letter-spacing:0;font-weight:600;text-transform:none;margin-top:4px}
+.v-phishing .stamp{--c:var(--red)}.v-suspicious .stamp{--c:var(--amb)}.v-safe .stamp{--c:var(--grn)}
+@media (prefers-reduced-motion:no-preference){.stamp.hit{animation:hit .35s ease-out}@keyframes hit{0%{transform:rotate(-12deg) scale(1.5);opacity:0}100%{transform:rotate(-4deg) scale(1);opacity:1}}}
+.score{flex:1;min-width:160px}
+.score b{font-size:clamp(34px,4vw,46px);line-height:1;font-variant-numeric:tabular-nums}
+.score span{color:var(--mute);font-size:14px}
+.meter{height:10px;border-radius:6px;background:var(--soft);border:1px solid var(--line);overflow:hidden;margin-top:6px}
+.meter i{display:block;height:100%;background:var(--grn);transition:width .4s}
+.v-phishing .meter i{background:var(--red)}.v-suspicious .meter i{background:var(--amb)}
+.advice{margin:0;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.ac{font-size:13px;font-weight:700;border-radius:999px;padding:3px 10px;border:1px solid var(--line);color:var(--mute)}
+.ac.pass{color:var(--grn);border-color:var(--grn)}.ac.fail{color:var(--red);border-color:var(--red)}
+.finds{list-style:none;margin:0;padding:0;max-height:330px;overflow:auto;border-top:1px solid var(--line)}
+.finds li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:8px 2px;border-bottom:1px solid var(--line);font-size:14.5px}
+.sev{font-size:12px;font-weight:700;border-radius:5px;padding:1px 7px;color:#fff;background:#6b6560}
+.sev.critical{background:#8e1610}.sev.high{background:#c8371e}.sev.medium{background:#b06a00}.sev.good{background:#1b7a3c}.sev.info{background:#1d4fa0}
+.pts{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cat{color:var(--mute);font-size:13px;margin-right:6px}
+.empty{color:var(--mute)}
+.hist{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;margin-top:16px}
+.hist button{flex:none;font:inherit;text-align:left;font-size:13.5px;max-width:260px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;padding:8px 12px;cursor:pointer}
+.hist .d{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+/* how it works */
+.dark{background:var(--ink);color:var(--bg)}
+.dark .lede{color:color-mix(in srgb,var(--bg) 72%,transparent)}
+.steps{padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;counter-reset:s;margin-top:8px}
+.steps li{list-style:none;border-top:3px solid var(--brick);padding-top:10px}
+.steps li b{display:block;font-size:17px;margin-bottom:4px}
+.steps li b::before{counter-increment:s;content:counter(s) ". "}
+.steps p{margin:0;font-size:14.5px;opacity:.85}
+.tbl{overflow-x:auto;margin-top:26px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid color-mix(in srgb,var(--bg) 25%,transparent);vertical-align:top}
+th{font-size:14px;opacity:.8}
+td:first-child{font-weight:700;white-space:nowrap}
+.install{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:28px;align-items:start}
+.install ol{margin:0;padding-left:22px}
+.install li{margin:6px 0}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em;background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:1px 6px;overflow-wrap:anywhere}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dark code{background:color-mix(in srgb,var(--bg) 14%,transparent);border-color:color-mix(in srgb,var(--bg) 25%,transparent);color:inherit}
+.fact{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.fact b{display:block;font-size:30px;line-height:1.1}
+.fact span{font-size:14px;color:var(--mute)}
+footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between}
+@media(max-width:900px){.desk,.install{grid-template-columns:minmax(0,1fr)}.env{order:-1}}
+@media(max-width:600px){.row2{grid-template-columns:minmax(0,1fr)}nav a.l{font-size:14px}.panel,.env-body{padding:16px}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid color-mix(in srgb,var(--bg) 25%,transparent)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;white-space:normal}.stack td::before{content:attr(data-l);opacity:.7;font-weight:400}}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="brand" href="#check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 5v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5z" fill="#c8371e"/><path d="m8 12 3 3 5-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>PhishGuard</a>
+  <a class="l" href="#check">Check an email</a>
+  <a class="l" href="#how">How it works</a>
+  <a class="l" href="#install">Get the extension</a>
+  <a class="l" href="https://github.com/freezz31/phishguard-for-gmail">GitHub</a>
+</div></nav>
+
+<main>
+<section class="band" id="check"><div class="wrap">
+  <h1>Is this email phishing?</h1>
+  <p class="lede">Paste an email you are unsure about. PhishGuard inspects the sender, links, attachments and wording, and stamps it Phishing, Suspicious or Safe with the reasons. Everything runs in your browser: nothing you paste is sent anywhere.</p>
+
+  <div class="desk">
+    <div class="panel">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" id="t-quick" aria-selected="true" data-p="quick">Paste email</button>
+        <button class="tab" role="tab" id="t-raw" aria-selected="false" data-p="raw">Show original</button>
+        <button class="tab" role="tab" id="t-link" aria-selected="false" data-p="link">Single link</button>
+      </div>
+      <p class="hint" style="margin:0 0 6px">Try a sample:</p>
+      <div class="samples" id="samples"></div>
+
+      <form id="f-quick">
+        <div class="row2">
+          <div><label for="q-name">Sender name</label><input id="q-name" autocomplete="off"></div>
+          <div><label for="q-email">Sender address</label><input id="q-email" class="mono" autocomplete="off"></div>
+        </div>
+        <label for="q-subject">Subject</label><input id="q-subject" autocomplete="off">
+        <label for="q-body">Message (plain text or HTML)</label><textarea id="q-body" rows="6"></textarea>
+        <label for="q-links">Links where the text hides the address <span class="hint">(optional, one per line: <code>shown text -&gt; real address</code>)</span></label>
+        <textarea id="q-links" class="mono" rows="2" style="min-height:64px"></textarea>
+        <label for="q-att">Attachment file names <span class="hint">(optional, comma separated)</span></label><input id="q-att" class="mono" autocomplete="off">
+        <div class="actions"><button class="btn" type="submit">Inspect email</button><button class="btn ghost" type="button" data-clear="quick">Clear</button></div>
+      </form>
+
+      <form id="f-raw" class="hide">
+        <label for="r-raw">Full original message</label>
+        <textarea id="r-raw" class="mono" rows="14" style="min-height:300px"></textarea>
+        <p class="hint">In Gmail open the email, click the three dots, choose <b>Show original</b>, then <b>Copy to clipboard</b>. This lets PhishGuard read the SPF, DKIM and DMARC results.</p>
+        <div class="actions"><button class="btn" type="submit">Inspect email</button><button class="btn ghost" type="button" data-clear="raw">Clear</button></div>
+      </form>
+
+      <form id="f-link" class="hide">
+        <label for="l-url">Address to check</label>
+        <input id="l-url" class="mono" inputmode="url" autocomplete="off">
+        <label for="l-text">Text the link showed <span class="hint">(optional)</span></label>
+        <input id="l-text" autocomplete="off">
+        <p class="hint">The address is only read, never opened.</p>
+        <div class="actions"><button class="btn" type="submit">Inspect link</button><button class="btn ghost" type="button" data-clear="link">Clear</button></div>
+      </form>
+    </div>
+
+    <article class="env" id="env" aria-live="polite">
+      <div class="env-top"></div>
+      <div class="env-body" id="res"><p class="empty">Paste an email or pick a sample to see the result.</p></div>
+    </article>
+  </div>
+  <div class="hist" id="hist" aria-label="Recent checks"></div>
+</div></section>
+
+<section class="band dark" id="how"><div class="wrap">
+  <h2>Six layers, one verdict</h2>
+  <p class="lede">The checker on this page is the same engine that runs inside the Chrome extension. Each finding adds risk points; the total decides the stamp.</p>
+  <ol class="steps">
+    <li><b>Extract</b><p>Sender, subject, text, every link and every attachment name.</p></li>
+    <li><b>Authenticate</b><p>Reads SPF, DKIM and DMARC when the original headers are available.</p></li>
+    <li><b>Analyze</b><p>Six layers look for impersonation, deceptive links and pressure.</p></li>
+    <li><b>Score</b><p>0 to 100. In strict mode 50+ is phishing and 20 to 49 is suspicious.</p></li>
+    <li><b>Explain</b><p>Every point comes with a plain reason and a severity.</p></li>
+  </ol>
+  <div class="tbl"><table class="stack">
+    <thead><tr><th>Layer</th><th>What it catches</th><th>Example</th></tr></thead>
+    <tbody id="layers"></tbody>
+  </table></div>
+</div></section>
+
+<section class="band" id="install"><div class="wrap install">
+  <div>
+    <h2>Get warnings inside Gmail</h2>
+    <p class="lede">The extension checks every email the moment you open it, shows a banner and a desktop notification, and stops dangerous links before they open.</p>
+    <ol>
+      <li>Download the project as a ZIP from GitHub and unzip it.</li>
+      <li>Open <code>chrome://extensions</code> and switch on <b>Developer mode</b>.</li>
+      <li>Click <b>Load unpacked</b> and choose the folder that contains <code>manifest.json</code>.</li>
+      <li>Refresh Gmail and open any email.</li>
+    </ol>
+    <div class="actions">
+      <a class="btn" href="https://github.com/freezz31/phishguard-for-gmail/archive/refs/heads/main.zip">Download ZIP</a>
+      <a class="btn ghost" href="https://github.com/freezz31/phishguard-for-gmail">View on GitHub</a>
+    </div>
+  </div>
+  <div class="facts">
+    <div class="fact"><b>28 / 28</b><span>test emails classified correctly</span></div>
+    <div class="fact"><b>37</b><span>brands watched, incl. BCA, BRI, GoPay, DANA, Shopee</span></div>
+    <div class="fact"><b>0</b><span>servers: analysis never leaves the browser</span></div>
+    <div class="fact"><b>EN + ID</b><span>lures recognised in English and Indonesian</span></div>
+  </div>
+</div></section>
+</main>
+
+<footer class="band"><div class="wrap">
+  <span>PhishGuard for Gmail · Network Security final project, 2026</span>
+  <span>A helper, not a guarantee. When in doubt, contact the organisation through its official app or website.</span>
+</div></footer>
+
+<script src="src/rules.js"></script>
+<script src="src/analyzer.js"></script>
+<script>
+{
+const A = globalThis.PG_ANALYZER;
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const $ = (id) => document.getElementById(id);
+const state = { strict: true };
+
+/* ---------- samples (fictional; links use reserved .test / 192.0.2.x addresses) ---------- */
+const SAMPLES = [
+  { label: "Fake PayPal", tab: "quick", v: { name: "PayPal Support", email: "service@paypa1-security.xyz", subject: "Your account has been limited",
+    body: "<p>Dear customer,</p><p>We detected unusual activity on your account. Your account has been limited. Verify your account within 24 hours or it will be suspended.</p><p><a href=\"https://paypa1-verify.test/login\">https://www.paypal.com/myaccount</a></p><p>PayPal Security Team</p>", links: "", att: "" } },
+  { label: "Courier notice", tab: "quick", v: { name: "Info Kurir", email: "notifikasi@kirimcepat-info.click", subject: "Paket Anda Tertahan di Gudang",
+    body: "Halo,\nPaket anda tertahan karena alamat tidak lengkap. Mohon perbarui data alamat agar paket dapat dikirim ulang.\n\nLacak paket: https://kirimcepat.test/lacak/ID8812", links: "", att: "" } },
+  { label: "Classmate", tab: "quick", v: { name: "Basith", email: "basith.kelas@gmail.com", subject: "Jadwal Rapat Kelompok Kamis",
+    body: "Halo teman-teman,\nRapat kelompok hari Kamis jam 13.00 di perpustakaan lantai 2. Tolong bawa draf diagram masing-masing ya.\n\nTerima kasih", links: "", att: "" } },
+  { label: "Forwarded scam", tab: "quick", v: { name: "Teman Kelas", email: "teman.kelas@gmail.com", subject: "Fwd: Akun PayPal Anda Ditangguhkan",
+    body: "Ini beneran ga ya?\n\n---------- Forwarded message ---------\nFrom: PayPal Support <service@paypa1-security.xyz>\nSubject: Akun Anda Ditangguhkan\nReply-To: pemulihan@akun-verifikasi.top\n\nPelanggan yang terhormat, akun anda ditangguhkan. Segera verifikasi akun dalam 24 jam.\nhttps://paypa1-verify.test/login", links: "", att: "" } },
+  { label: "Fake invoice", tab: "quick", v: { name: "Finance Dept", email: "finance@vendor-billing.test", subject: "Invoice overdue",
+    body: "Please see the attached invoice. Payment failed, kindly settle the outstanding payment today.", links: "", att: "Invoice_2026.pdf.exe" } },
+  { label: "Spoofed bank (headers)", tab: "raw", v: { raw:
+"Delivered-To: you@gmail.com\nAuthentication-Results: mx.google.com;\n       dkim=fail header.i=@bca.co.id;\n       spf=fail (google.com: domain of noreply@bca.co.id does not designate 192.0.2.44 as permitted sender) smtp.mailfrom=noreply@bca.co.id;\n       dmarc=fail (p=REJECT sp=REJECT dis=QUARANTINE) header.from=bca.co.id\nFrom: \"BCA Customer Service\" <noreply@bca.co.id>\nReply-To: bca.verifikasi@gmail.com\nSubject: Akun Anda Diblokir\nContent-Type: text/html; charset=UTF-8\n\n<p>Nasabah yang terhormat, akun anda diblokir. Segera verifikasi akun dan masukkan kode OTP.</p><p><a href=\"http://192.0.2.55/bca/login\">www.klikbca.com</a></p>" } },
+  { label: "Hidden IP link", tab: "link", v: { url: "http://www.bca.co.id@192.0.2.55/login", text: "" } },
+];
+$("samples").innerHTML = SAMPLES.map((s, i) => `<button class="chip" type="button" data-s="${i}">${esc(s.label)}</button>`).join("");
+
+const LAYERS = [
+  ["Authentication", "SPF, DKIM or DMARC failing; replies redirected to another address", "dmarc=fail on noreply@bca.co.id"],
+  ["Sender", "Brand in the display name but not in the address, look-alike or misspelt domains", "PayPal <service@paypa1-security.xyz>"],
+  ["Links", "Text showing one site but opening another, raw IPs, @ tricks, shorteners, look-alikes", "www.bri.co.id → bri-login-aman.test"],
+  ["Attachments", "Executables, fake double extensions, HTML pages, macro files, locked archives", "Invoice.pdf.exe"],
+  ["Content", "Urgency, account and OTP requests, prizes, fake deliveries, in English and Indonesian", "Segera verifikasi akun dalam 24 jam"],
+  ["Forwarded mail", "The original sender inside a forwarded message is checked too", "Fwd: from a friend's Gmail"],
+];
+$("layers").innerHTML = LAYERS.map((r) => `<tr><td data-l="Layer">${esc(r[0])}</td><td data-l="Catches">${esc(r[1])}</td><td data-l="Example"><code>${esc(r[2])}</code></td></tr>`).join("");
+
+/* ---------- tabs ---------- */
+let tab = "quick";
+function setTab(p) {
+  tab = p;
+  document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.p === p)));
+  ["quick", "raw", "link"].forEach((k) => $("f-" + k).classList.toggle("hide", k !== p));
+}
+document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => setTab(t.dataset.p)));
+
+/* ---------- parsing helpers ---------- */
+function htmlParts(body) {
+  const looksHtml = /<\s*(a|p|div|br|table|span|html|body)\b/i.test(body);
+  if (!looksHtml) {
+    const urls = body.match(/\bhttps?:\/\/[^\s<>"')]+/gi) || [];
+    return { text: body, links: urls.map((u) => ({ text: u, href: u })), hasForm: false, hasPasswordInput: false };
+  }
+  const doc = new DOMParser().parseFromString(body.replace(/<br\s*\/?>|<\/(p|div|tr|li|h\d)>/gi, "\n$&"), "text/html");
+  return {
+    text: doc.body.textContent || "",
+    links: [...doc.querySelectorAll("a[href]")].map((a) => ({ text: (a.textContent || "").trim(), href: a.getAttribute("href") })),
+    hasForm: !!doc.querySelector("form"),
+    hasPasswordInput: !!doc.querySelector('input[type="password"]'),
+  };
+}
+function decodePart(text, enc, charset) {
+  try {
+    let bytes;
+    if (/base64/i.test(enc)) {
+      const bin = atob(text.replace(/\s+/g, ""));
+      bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    } else if (/quoted-printable/i.test(enc)) {
+      const s = text.replace(/=\r?\n/g, "");
+      const out = [];
+      for (let i = 0; i < s.length; i++) {
+        if (s[i] === "=" && /^[0-9A-F]{2}$/i.test(s.substr(i + 1, 2))) { out.push(parseInt(s.substr(i + 1, 2), 16)); i += 2; }
+        else out.push(s.charCodeAt(i) & 255);
+      }
+      bytes = new Uint8Array(out);
+    } else return text;
+    return new TextDecoder(charset || "utf-8").decode(bytes);
+  } catch { return text; }
+}
+function parseRaw(raw) {
+  raw = raw.replace(/\r\n/g, "\n");
+  const split = raw.search(/\n\n/);
+  const head = split < 0 ? raw : raw.slice(0, split);
+  const body = split < 0 ? "" : raw.slice(split + 2);
+  const hdr = (name, h = head) => {
+    const m = h.replace(/\n[ \t]+/g, " ").match(new RegExp("^" + name + ":\\s*(.*)$", "im"));
+    return m ? m[1].trim() : "";
+  };
+  const attachments = [];
+  let html = "", plain = "";
+  const walk = (h, b) => {
+    const ct = hdr("Content-Type", h) || "text/plain";
+    const bnd = (ct.match(/boundary="?([^";]+)"?/i) || [])[1];
+    if (/multipart\//i.test(ct) && bnd) {
+      b.split("--" + bnd).slice(1).forEach((part) => {
+        if (part.startsWith("--")) return;
+        part = part.replace(/^\n/, "");
+        const i = part.search(/\n\n/);
+        if (i >= 0) walk(part.slice(0, i), part.slice(i + 2));
+      });
+      return;
+    }
+    const disp = hdr("Content-Disposition", h);
+    const fname = (disp.match(/filename\*?="?([^";]+)"?/i) || ct.match(/name="?([^";]+)"?/i) || [])[1];
+    if (fname && (/attachment/i.test(disp) || !/^text\//i.test(ct))) { attachments.push(fname); return; }
+    const txt = decodePart(b, hdr("Content-Transfer-Encoding", h), (ct.match(/charset="?([^";]+)"?/i) || [])[1]);
+    if (/text\/html/i.test(ct)) html += txt; else if (/text\/plain/i.test(ct)) plain += txt;
+  };
+  walk(head, body);
+  const parts = htmlParts(html || plain);
+  const from = A.parseHeaders(head + "\n\n").from;
+  return { sender: from, subject: hdr("Subject"), rawHeaders: head, attachments, ...parts };
+}
+
+/* ---------- inspect ---------- */
+function inspect() {
+  const settings = { strict: state.strict, trustedDomains: [] };
+  let input, title;
+  if (tab === "quick") {
+    const parts = htmlParts($("q-body").value);
+    const extra = $("q-links").value.split("\n").map((l) => l.split(/\s*(?:->|\|)\s*/)).filter((p) => p.length === 2 && p[1]).map(([text, href]) => ({ text, href: /^\w+:/.test(href) ? href : "https://" + href }));
+    input = { sender: { name: $("q-name").value.trim(), email: $("q-email").value.trim().toLowerCase() }, subject: $("q-subject").value,
+      text: parts.text, links: [...parts.links, ...extra], hasForm: parts.hasForm, hasPasswordInput: parts.hasPasswordInput,
+      attachments: $("q-att").value.split(",").map((s) => s.trim()).filter(Boolean), rawHeaders: null };
+    title = input.subject || "(no subject)";
+    if (!input.sender.email && !input.text.trim() && !input.links.length) return render(null, "Add at least a sender address or the message text.");
+  } else if (tab === "raw") {
+    const raw = $("r-raw").value;
+    if (!/^[\w-]+:/m.test(raw)) return render(null, "This doesn't look like an original message. It should start with header lines such as Delivered-To: or From:.");
+    input = parseRaw(raw);
+    title = input.subject || "(no subject)";
+  } else {
+    let url = $("l-url").value.trim();
+    if (!url) return render(null, "Paste an address to check.");
+    if (!/^\w+:/.test(url)) url = "https://" + url;
+    input = { links: [{ text: $("l-text").value.trim(), href: url }], text: "", rawHeaders: "" };
+    title = url;
+  }
+  input.settings = settings;
+  const r = A.analyze(input);
+  if (tab === "link") r.findings = r.findings.filter((f) => f.category === "Links");
+  render({ r, title, sender: tab === "link" ? null : r.sender });
+  remember(title, r);
+}
+
+const ADVICE = {
+  phishing: "Do not click its links, open attachments or reply. Delete it or report it as phishing.",
+  suspicious: "Be careful. Check with the sender through their official app or website before you act.",
+  safe: "No phishing signs found. Still use common sense with unexpected requests.",
+};
+const LABEL = { phishing: "Phishing", suspicious: "Suspicious", safe: "Safe" };
+function render(res, msg) {
+  const env = $("env");
+  env.className = "env";
+  if (!res) { $("res").innerHTML = `<p class="empty">${esc(msg)}</p>`; return; }
+  const { r, title, sender } = res;
+  env.classList.add("v-" + r.level);
+  const auth = r.auth ? ["spf", "dkim", "dmarc"].map((k) => {
+    const v = r.auth[k] || "none"; const c = v === "pass" ? "pass" : /fail/.test(v) ? "fail" : "";
+    return `<span class="ac ${c}">${k.toUpperCase()}: ${esc(v)}</span>`;
+  }).join("") : (tab === "link" ? "" : `<span class="ac">Authentication not checked · use Show original</span>`);
+  const risk = r.findings.filter((f) => f.points > 0), notes = r.findings.filter((f) => f.points === 0);
+  $("res").innerHTML = `
+    <dl class="meta">${sender && sender.email ? `<dt>From</dt><dd>${esc(sender.name ? sender.name + " <" + sender.email + ">" : sender.email)}</dd>` : ""}<dt>${tab === "link" ? "Address" : "Subject"}</dt><dd>${esc(title)}</dd></dl>
+    <div class="stampline">
+      <div class="stamp hit">${LABEL[r.level]}<small>PhishGuard inspected</small></div>
+      <div class="score"><b>${r.score}</b><span> / 100 risk</span><div class="meter"><i style="width:${Math.max(r.score, 2)}%"></i></div></div>
+    </div>
+    <p class="advice">${ADVICE[r.level]}</p>
+    ${auth || r.forwarded ? `<div class="chips">${auth}${r.forwarded ? '<span class="ac">Forwarded</span>' : ""}</div>` : ""}
+    <ul class="finds">${risk.length + notes.length ? [...risk, ...notes].map((f) => `<li><span class="sev ${esc(f.severity)}">${f.severity === "good" ? "ok" : esc(f.severity)}</span><span><span class="cat">${esc(f.category)}</span>${esc(f.message)}</span><span class="pts">${f.points ? "+" + f.points : ""}</span></li>`).join("") : '<li><span></span><span class="empty">No warning signs found.</span><span></span></li>'}</ul>`;
+}
+
+/* ---------- history (this browser only) ---------- */
+let hist = [];
+try { hist = JSON.parse(localStorage.getItem("pg-hist") || "[]"); } catch {}
+const DOT = { phishing: "var(--red)", suspicious: "var(--amb)", safe: "var(--grn)" };
+function drawHist() {
+  $("hist").innerHTML = hist.map((h, i) => `<button type="button" data-h="${i}"><span class="d" style="background:${DOT[h.level]}"></span><b>${esc(LABEL[h.level])} ${h.score}</b> · ${esc(h.title.slice(0, 40))}</button>`).join("");
+}
+function remember(title, r) {
+  hist = [{ title, level: r.level, score: r.score, tab, form: snapshot() }, ...hist.filter((h) => h.title !== title)].slice(0, 8);
+  try { localStorage.setItem("pg-hist", JSON.stringify(hist)); } catch {}
+  drawHist();
+}
+const FIELDS = { quick: ["q-name", "q-email", "q-subject", "q-body", "q-links", "q-att"], raw: ["r-raw"], link: ["l-url", "l-text"] };
+const snapshot = () => Object.fromEntries(FIELDS[tab].map((id) => [id, $(id).value]));
+function restore(t, form) { setTab(t); Object.entries(form).forEach(([id, v]) => { $(id).value = v; }); inspect(); }
+
+/* ---------- events ---------- */
+$("samples").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-s]"); if (!b) return;
+  const s = SAMPLES[+b.dataset.s];
+  const map = s.tab === "quick" ? { "q-name": s.v.name, "q-email": s.v.email, "q-subject": s.v.subject, "q-body": s.v.body, "q-links": s.v.links, "q-att": s.v.att }
+    : s.tab === "raw" ? { "r-raw": s.v.raw } : { "l-url": s.v.url, "l-text": s.v.text };
+  restore(s.tab, map);
+});
+$("hist").addEventListener("click", (e) => { const b = e.target.closest("[data-h]"); if (b) { const h = hist[+b.dataset.h]; restore(h.tab, h.form); } });
+["quick", "raw", "link"].forEach((k) => $("f-" + k).addEventListener("submit", (e) => { e.preventDefault(); inspect(); }));
+document.querySelectorAll("[data-clear]").forEach((b) => b.addEventListener("click", () => { FIELDS[b.dataset.clear].forEach((id) => { $(id).value = ""; }); render(null, "Cleared. Paste an email or pick a sample."); }));
+
+drawHist();
+restore("quick", { "q-name": SAMPLES[0].v.name, "q-email": SAMPLES[0].v.email, "q-subject": SAMPLES[0].v.subject, "q-body": SAMPLES[0].v.body, "q-links": "", "q-att": "" });
+}
+</script>
+</body>
+</html>

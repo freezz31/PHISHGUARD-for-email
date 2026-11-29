@@ -1,0 +1,86 @@
+/* PhishGuard UI inside Gmail */
+.pg-banner, .pg-toast, .pg-modal {
+  --pg-red: #c5221f; --pg-red-bg: #fce8e6; --pg-red-ink: #8c1d18;
+  --pg-amber: #e37400; --pg-amber-bg: #fef7e0; --pg-amber-ink: #7a4100;
+  --pg-green: #188038; --pg-green-bg: #e6f4ea; --pg-green-ink: #0d5228;
+  font-family: "Google Sans", Roboto, Arial, sans-serif;
+  box-sizing: border-box;
+}
+.pg-banner {
+  border: 1px solid; border-left-width: 6px; border-radius: 10px;
+  padding: 12px 14px; margin: 4px 0 14px; font-size: 13px; line-height: 1.45;
+}
+.pg-banner.pg-scanning { background: #f1f3f4; border-color: #dadce0; color: #3c4043; }
+.pg-banner.pg-phishing { background: var(--pg-red-bg); border-color: var(--pg-red); color: var(--pg-red-ink); }
+.pg-banner.pg-suspicious { background: var(--pg-amber-bg); border-color: var(--pg-amber); color: var(--pg-amber-ink); }
+.pg-banner.pg-safe { background: var(--pg-green-bg); border-color: var(--pg-green); color: var(--pg-green-ink); }
+
+.pg-head { display: flex; align-items: center; gap: 10px; }
+.pg-icon { font-size: 22px; line-height: 1; }
+.pg-headtext { flex: 1; min-width: 0; }
+.pg-title { font-weight: 700; font-size: 14px; }
+.pg-score { font-weight: 500; font-size: 12px; opacity: .75; margin-left: 6px; }
+.pg-sub { font-size: 12.5px; opacity: .9; }
+.pg-meter { width: 110px; height: 8px; border-radius: 4px; background: rgba(0,0,0,.1); overflow: hidden; flex-shrink: 0; }
+.pg-meter-fill { height: 100%; background: currentColor; border-radius: 4px; transition: width .4s; }
+
+.pg-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px 32px; }
+.pg-chip { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.7); border: 1px solid rgba(0,0,0,.12); color: #3c4043; }
+.pg-chip-pass { color: var(--pg-green); border-color: var(--pg-green); }
+.pg-chip-fail { color: var(--pg-red); border-color: var(--pg-red); }
+
+.pg-details { margin: 8px 0 0 32px; }
+.pg-details summary { cursor: pointer; font-weight: 600; user-select: none; }
+.pg-list { list-style: none; margin: 6px 0 0; padding: 0; }
+.pg-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; padding: 4px 0; border-top: 1px dashed rgba(0,0,0,.12); color: #202124; }
+.pg-tag { font-size: 10px; font-weight: 700; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; color: #fff; background: #5f6368; }
+.pg-sev-critical .pg-tag { background: #a50e0e; }
+.pg-sev-high .pg-tag { background: var(--pg-red); }
+.pg-sev-medium .pg-tag { background: var(--pg-amber); }
+.pg-sev-low .pg-tag { background: #80868b; }
+.pg-sev-good .pg-tag { background: var(--pg-green); }
+.pg-sev-info .pg-tag { background: #1a73e8; }
+.pg-cat { font-size: 11px; font-weight: 600; color: #5f6368; }
+.pg-pts { font-size: 11px; color: #5f6368; margin-left: auto; }
+
+.pg-actions { display: flex; gap: 8px; margin: 10px 0 0 32px; }
+.pg-btn { font: 600 12px "Google Sans", Roboto, Arial, sans-serif; padding: 5px 12px; border-radius: 999px; cursor: pointer; border: 1px solid #dadce0; background: #fff; color: #3c4043; }
+.pg-btn:hover { background: #f1f3f4; }
+.pg-btn-primary { background: #1a73e8; color: #fff; border-color: #1a73e8; }
+.pg-btn-primary:hover { background: #1765cc; }
+.pg-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0 32px; padding: 8px 10px; background: #fff; border-radius: 8px; color: #202124; }
+
+/* risky links */
+a.pg-link-danger { outline: 2px solid #c5221f !important; background: #fce8e6 !important; border-radius: 3px; }
+a.pg-link-warn { outline: 2px dashed #e37400 !important; background: #fef7e0 !important; border-radius: 3px; }
+
+/* toasts */
+.pg-toasts { position: fixed; top: 72px; right: 20px; z-index: 2147483646; display: flex; flex-direction: column; gap: 10px; width: 360px; max-width: calc(100vw - 40px); }
+.pg-toast {
+  display: flex; gap: 10px; align-items: flex-start; padding: 12px 12px 12px 14px; border-radius: 12px;
+  background: #fff; border-left: 6px solid; box-shadow: 0 6px 24px rgba(0,0,0,.18), 0 1px 3px rgba(0,0,0,.12);
+  animation: pg-in .25s ease-out; font-size: 13px; color: #202124;
+}
+.pg-toast.pg-phishing { border-color: var(--pg-red); }
+.pg-toast.pg-suspicious { border-color: var(--pg-amber); }
+.pg-toast.pg-safe { border-color: var(--pg-green); }
+.pg-toast.pg-phishing .pg-toast-title { color: var(--pg-red); }
+.pg-toast.pg-suspicious .pg-toast-title { color: var(--pg-amber-ink); }
+.pg-toast.pg-safe .pg-toast-title { color: var(--pg-green); }
+.pg-toast-icon { font-size: 22px; line-height: 1.1; }
+.pg-toast-body { flex: 1; min-width: 0; }
+.pg-toast-title { font-weight: 700; font-size: 14px; }
+.pg-toast-subject { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.pg-toast-reason { color: #5f6368; margin-top: 2px; }
+.pg-toast-close { border: 0; background: none; font-size: 20px; line-height: 1; cursor: pointer; color: #5f6368; padding: 0 2px; }
+.pg-toast-out { opacity: 0; transform: translateX(20px); transition: all .35s; }
+@keyframes pg-in { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: none; } }
+
+/* link-block modal */
+.pg-modal-bg { position: fixed; inset: 0; background: rgba(32,33,36,.55); z-index: 2147483647; display: flex; align-items: center; justify-content: center; }
+.pg-modal { width: 460px; max-width: calc(100vw - 40px); background: #fff; border-radius: 14px; padding: 20px 22px; border-top: 6px solid var(--pg-red); color: #202124; font-size: 13px; box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+.pg-modal.pg-suspicious { border-top-color: var(--pg-amber); }
+.pg-modal-title { font-size: 17px; font-weight: 700; margin-bottom: 8px; }
+.pg-modal-url { font-family: monospace; font-size: 12px; background: #f1f3f4; padding: 6px 8px; border-radius: 6px; word-break: break-all; }
+.pg-modal ul { margin: 10px 0; padding-left: 18px; }
+.pg-modal-actions { display: flex; gap: 8px; justify-content: flex-end; }

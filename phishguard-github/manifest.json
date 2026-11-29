@@ -1,0 +1,57 @@
+{
+  "manifest_version": 3,
+  "name": "PhishGuard for Gmail",
+  "short_name": "PhishGuard",
+  "version": "2.2.0",
+  "description": "Strict phishing detection for Gmail: checks SPF/DKIM/DMARC, look-alike domains, links, attachments and wording, then alerts you.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "PhishGuard for Gmail",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
+  },
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "permissions": [
+    "storage",
+    "notifications"
+  ],
+  "host_permissions": [
+    "https://mail.google.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://mail.google.com/*"
+      ],
+      "js": [
+        "src/page-ik.js"
+      ],
+      "run_at": "document_idle",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://mail.google.com/*"
+      ],
+      "js": [
+        "src/rules.js",
+        "src/analyzer.js",
+        "src/content.js"
+      ],
+      "css": [
+        "src/ui.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
